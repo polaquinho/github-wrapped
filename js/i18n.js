@@ -19,7 +19,11 @@
       exit: "Exit",
       prev: "Back",
       next: "Next",
-      again: "New user",
+      download: "Download image",
+      imageTitle: (year) => `My ${year} on GitHub`,
+      imageFooter: "Make yours at",
+      downloading: "Creating…",
+      downloadError: "Couldn't create it",
       position: (current, total) => `${current} of ${total}`,
 
       loading: (name) => `Looking up ${name}'s year…`,
@@ -73,7 +77,7 @@
         fresh: ["Fresh start", (n) => (n === "1" ? "You started a new repo this year. Now keep it going." : `You started ${n} new repos this year. Now keep them going.`)],
         steady: ["Steady pace", () => "No extremes, no rush: you keep building at your own pace."],
       },
-      facts: { contributions: "Contributions", streak: "Best streak", month: "Best month", language: "Language", pullRequests: "Pull requests", issues: "Issues", stars: "Total stars" },
+      facts: { contributions: "Contributions", streak: "Best streak", activeDays: "Active days", month: "Best month", language: "Language", pullRequests: "Pull requests", issues: "Issues", stars: "Total stars" },
     },
 
     es: {
@@ -94,7 +98,11 @@
       exit: "Salir",
       prev: "Anterior",
       next: "Siguiente",
-      again: "Otro usuario",
+      download: "Descargar imagen",
+      imageTitle: (year) => `Mi ${year} en GitHub`,
+      imageFooter: "Haz el tuyo en",
+      downloading: "Creando…",
+      downloadError: "No se ha podido",
       position: (current, total) => `${current} de ${total}`,
 
       loading: (name) => `Buscando el año de ${name}…`,
@@ -148,7 +156,7 @@
         fresh: ["Nuevo comienzo", (n) => (n === "1" ? "Estrenaste un repo este año. Ahora toca seguir dándole vida." : `Estrenaste ${n} repos este año. Ahora toca seguir dándoles vida.`)],
         steady: ["Paso firme", () => "Sin extremos ni prisas: vas sumando a tu ritmo."],
       },
-      facts: { contributions: "Contribuciones", streak: "Mejor racha", month: "Mejor mes", language: "Lenguaje", pullRequests: "Pull requests", issues: "Issues", stars: "Estrellas en total" },
+      facts: { contributions: "Contribuciones", streak: "Mejor racha", activeDays: "Días activos", month: "Mejor mes", language: "Lenguaje", pullRequests: "Pull requests", issues: "Issues", stars: "Estrellas en total" },
     },
   };
 

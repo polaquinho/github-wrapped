@@ -88,15 +88,30 @@
     $("story").dataset.theme = slide.classList[1];
     $("position").textContent = t.position(current + 1, slides.length);
     $("prev").disabled = current === 0;
-    $("next").textContent = current === slides.length - 1 ? t.again : t.next;
+    const last = current === slides.length - 1;
+    $("next").textContent = t.next;
+    $("next").hidden = last;
+    $("download").hidden = !last;
+    $("download").textContent = t.download;
+    $("controls").classList.toggle("last", last);
     slide.scrollTop = 0;
     slide.focus({ preventScroll: true });
     slide.querySelectorAll("[data-count]").forEach(countUp);
   }
 
-  function next() {
-    if (current === slides.length - 1) exit();
-    else show(current + 1);
+  async function downloadImage() {
+    const button = $("download");
+    button.disabled = true;
+    button.textContent = t.downloading;
+    try {
+      await SummaryImage.download(summary, t);
+      button.textContent = t.download;
+    } catch (error) {
+      console.error(error);
+      button.textContent = t.downloadError;
+    } finally {
+      button.disabled = false;
+    }
   }
 
   function exit() {
@@ -169,7 +184,8 @@
     event.preventDefault();
     load($("username").value.trim().replace(/^@/, ""));
   });
-  $("next").addEventListener("click", next);
+  $("next").addEventListener("click", () => show(current + 1));
+  $("download").addEventListener("click", downloadImage);
   $("prev").addEventListener("click", () => show(current - 1));
   $("exit").addEventListener("click", exit);
 

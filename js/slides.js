@@ -136,23 +136,29 @@
     return h("div", {}, h("dt", {}, label), h("dd", {}, value));
   }
 
-  function summary({ user, year, contributions: c, repos, pullRequests, issues, persona: p }) {
-    const facts = [
-      c && fact(t.facts.contributions, format(c.total)),
-      c && fact(t.facts.streak, count(c.streak.length, t.day)),
-      c && c.total > 0 && fact(t.facts.month, capitalize(t.months[c.topMonth])),
-      repos.languages[0] && fact(t.facts.language, repos.languages[0].name),
-      fact(t.activeRepos, format(repos.activeCount)),
-      fact(t.newRepos, format(repos.createdCount)),
-      pullRequests !== null && fact(t.facts.pullRequests, format(pullRequests)),
-      issues !== null && fact(t.facts.issues, format(issues)),
-      fact(t.facts.stars, format(repos.stars)),
+  // Pares [etiqueta, valor] que comparten la tarjeta final y la imagen descargable.
+  function summaryFacts({ contributions: c, repos, pullRequests, issues }, texts) {
+    t = texts;
+    return [
+      c && [t.facts.contributions, format(c.total)],
+      c && [t.facts.streak, count(c.streak.length, t.day)],
+      c && c.total > 0 && [t.facts.month, capitalize(t.months[c.topMonth])],
+      repos.languages[0] && [t.facts.language, repos.languages[0].name],
+      [t.activeRepos, format(repos.activeCount)],
+      [t.newRepos, format(repos.createdCount)],
+      pullRequests !== null && [t.facts.pullRequests, format(pullRequests)],
+      issues !== null && [t.facts.issues, format(issues)],
+      [t.facts.stars, format(repos.stars)],
     ].filter(Boolean);
+  }
+
+  function summary(data) {
+    const { user, year, persona } = data;
     return slide("lime",
       h("div", { class: "who" },
         h("img", { class: "avatar small", src: user.avatar, alt: "", width: "64", height: "64" }),
-        h("div", {}, h("h2", {}, `@${user.login}`), h("p", {}, `${t.personas[p.id][0]}, ${year}`))),
-      h("dl", { class: "facts" }, ...facts));
+        h("div", {}, h("h2", {}, `@${user.login}`), h("p", {}, `${t.personas[persona.id][0]}, ${year}`))),
+      h("dl", { class: "facts" }, ...summaryFacts(data, t).map(([label, value]) => fact(label, value))));
   }
 
   function buildSlides(data, texts) {
@@ -172,5 +178,5 @@
     ].filter(Boolean);
   }
 
-  root.Slides = { buildSlides, format };
+  root.Slides = { buildSlides, summaryFacts, format };
 })(globalThis);

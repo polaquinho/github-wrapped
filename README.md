@@ -6,7 +6,7 @@ Like Spotify Wrapped, but for your GitHub year.
 
 ![Card showing 4,063 contributions and a calendar of the year](docs/captura.png)
 
-Type a GitHub username and flip through the cards: total contributions, longest streak, busiest month, top languages, most popular repo and a yearly profile based on how you code.
+Type a GitHub username and flip through the cards: total contributions, longest streak, busiest month, top languages, most popular repo and a yearly profile based on how you code. At the end you can save it all as an image.
 
 No login needed. It only uses public data, from GitHub and [github-contributions-api](https://github.com/grubersjoe/github-contributions-api). Available in English and Spanish.
 

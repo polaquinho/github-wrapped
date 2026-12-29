@@ -129,6 +129,7 @@ h2 { font-size: clamp(1.9rem, 6vw, 3.4rem); }
 @media (max-width: 30rem) {
   .controls { gap: .4rem; font-size: .9rem; }
   .controls button { padding: .6rem .7rem; white-space: nowrap; }
+  .controls.last span { visibility: hidden; width: 0; padding: 0; }
 }
 
 @media (max-width: 22rem) {
