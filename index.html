@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GitHub Wrapped</title>
+  <meta name="description" content="Tu año en GitHub, contado en tarjetas. Escribe un usuario y míralo.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230b3d2e'/%3E%3Cpath d='M3 9h4v4H3zM9 3h4v4H9zM9 9h4v4H9z' fill='%23d9ff66'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <main id="home" class="home">
+    <h1>Tu <span id="home-year"></span> en GitHub</h1>
+    <p>Escribe un usuario y mira su año en tarjetas.</p>
+    <form id="form" novalidate>
+      <label for="username">Usuario de GitHub</label>
+      <div class="field">
+        <input id="username" name="username" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="octocat">
+        <button id="submit" type="submit">Ver resumen</button>
+      </div>
+      <p id="message" class="message" role="status"></p>
+    </form>
+    <p class="note">Solo usa datos públicos. No hace falta iniciar sesión.</p>
+  </main>
+
+  <div id="story" class="story" hidden>
+    <div id="progress" class="progress" aria-hidden="true"></div>
+    <div id="slides" class="slides"></div>
+    <nav class="controls" aria-label="Tarjetas">
+      <button id="exit" type="button">Salir</button>
+      <span id="position" aria-live="polite"></span>
+      <button id="prev" type="button">Anterior</button>
+      <button id="next" type="button" class="primary">Siguiente</button>
+    </nav>
+  </div>
+
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+
+  <!-- Scripts clásicos (no módulos) para que funcione también abriendo el archivo con doble clic. -->
+  <script src="js/stats.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/slides.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
