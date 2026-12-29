@@ -111,7 +111,7 @@
   const topRepo = ({ repos }) => slide("pink",
     h("p", {}, repos.activeCount === 1 ? t.onlyRepo : t.topRepo),
     h("h2", { class: "repo-name" }, repos.top.name),
-    repos.top.description ? h("p", {}, repos.top.description) : null,
+    repos.top.description ? h("blockquote", { class: "quote" }, t.quote(repos.top.description)) : null,
     h("dl", { class: "facts" },
       repos.top.language ? fact(t.facts.language, repos.top.language) : null,
       repos.top.stargazers_count > 0 ? fact(t.repoStars, format(repos.top.stargazers_count)) : null,
