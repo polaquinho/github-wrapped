@@ -5,11 +5,55 @@
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const year = Stats.wrappedYear();
 
+  let t = TEXTS.en;
+  let summary = null;
+  let message = null;
   let slides = [];
   let current = 0;
   let busy = false;
 
-  $("home-year").textContent = year;
+  function readLanguage() {
+    try { return localStorage.getItem("wrapped:lang") === "es" ? "es" : "en"; } catch { return "en"; }
+  }
+
+  function setLanguage(lang) {
+    t = TEXTS[lang];
+    document.documentElement.lang = lang;
+    document.querySelector('meta[name="description"]').content = t.description;
+    document.querySelectorAll("[data-i18n]").forEach((node) => { node.textContent = t[node.dataset.i18n]; });
+    $("home-title").textContent = t.homeTitle(year);
+    $("controls").setAttribute("aria-label", t.cards);
+    document.querySelectorAll(".lang").forEach((button) => {
+      button.textContent = t.otherShort;
+      button.lang = lang === "en" ? "es" : "en";
+      button.setAttribute("aria-label", t.otherName);
+      button.title = t.otherName;
+    });
+    renderMessage();
+    if (summary) renderSlides();
+  }
+
+  function toggleLanguage(event) {
+    const lang = t === TEXTS.en ? "es" : "en";
+    try { localStorage.setItem("wrapped:lang", lang); } catch { /* bloqueado: el cambio dura hasta recargar */ }
+    setLanguage(lang);
+    event.currentTarget.focus();
+  }
+
+  // El mensaje se guarda como función para poder repintarlo al cambiar de idioma.
+  function setMessage(getText) {
+    message = getText;
+    renderMessage();
+  }
+
+  function renderMessage() {
+    $("message").textContent = message ? message() : "";
+  }
+
+  function errorText(code, value) {
+    const text = t.errors[code];
+    return typeof text === "function" ? text(value) : text;
+  }
 
   function localToday() {
     const now = new Date();
@@ -28,6 +72,13 @@
     requestAnimationFrame(tick);
   }
 
+  function renderSlides() {
+    slides = Slides.buildSlides(summary, t);
+    $("slides").replaceChildren(...slides);
+    $("progress").replaceChildren(...slides.map(() => document.createElement("span")));
+    show(current);
+  }
+
   function show(index) {
     current = Math.max(0, Math.min(slides.length - 1, index));
     hideTooltip();
@@ -35,9 +86,9 @@
     [...$("progress").children].forEach((bar, i) => bar.classList.toggle("done", i <= current));
     const slide = slides[current];
     $("story").dataset.theme = slide.classList[1];
-    $("position").textContent = `${current + 1} de ${slides.length}`;
+    $("position").textContent = t.position(current + 1, slides.length);
     $("prev").disabled = current === 0;
-    $("next").textContent = current === slides.length - 1 ? "Otro usuario" : "Siguiente";
+    $("next").textContent = current === slides.length - 1 ? t.again : t.next;
     slide.scrollTop = 0;
     slide.focus({ preventScroll: true });
     slide.querySelectorAll("[data-count]").forEach(countUp);
@@ -49,6 +100,7 @@
   }
 
   function exit() {
+    summary = null;
     $("story").hidden = true;
     $("home").hidden = false;
     hideTooltip();
@@ -58,28 +110,27 @@
 
   async function load(username) {
     if (busy) return;
-    $("message").textContent = "";
+    setMessage(null);
     if (!VALID_USERNAME.test(username)) {
-      $("message").textContent = username ? "Un usuario de GitHub solo lleva letras, números y guiones." : "Escribe un usuario de GitHub.";
+      setMessage(() => errorText(username ? "invalid" : "empty"));
       $("username").focus();
       return;
     }
     busy = true;
     $("submit").disabled = true;
-    $("message").textContent = `Buscando el año de ${username}…`;
+    setMessage(() => t.loading(username));
     try {
       const raw = await Api.fetchUserYear(username, year);
-      slides = Slides.buildSlides(Stats.buildSummary(raw, year, localToday()));
-      $("slides").replaceChildren(...slides);
-      $("progress").replaceChildren(...slides.map(() => document.createElement("span")));
-      $("message").textContent = "";
+      summary = Stats.buildSummary(raw, year, localToday());
+      current = 0;
+      setMessage(null);
       $("home").hidden = true;
       $("story").hidden = false;
       history.replaceState(null, "", `#${raw.user.login}`);
-      show(0);
+      renderSlides();
     } catch (error) {
       if (!(error instanceof Api.WrappedError)) console.error(error);
-      $("message").textContent = error instanceof Api.WrappedError ? error.message : "Algo ha fallado al preparar el resumen. Prueba otra vez.";
+      setMessage(() => errorText(error.code in t.errors ? error.code : "unknown", error.value));
     } finally {
       busy = false;
       $("submit").disabled = false;
@@ -122,6 +173,8 @@
   $("prev").addEventListener("click", () => show(current - 1));
   $("exit").addEventListener("click", exit);
 
+  document.querySelectorAll(".lang").forEach((button) => button.addEventListener("click", toggleLanguage));
+
   document.addEventListener("keydown", (event) => {
     if ($("story").hidden) return;
     if (event.key === "ArrowRight" && current < slides.length - 1) show(current + 1);
@@ -142,5 +195,6 @@
   document.addEventListener("pointerover", onTip);
   document.addEventListener("focusin", onTip);
   addEventListener("hashchange", loadFromHash);
+  setLanguage(readLanguage());
   loadFromHash();
 })();

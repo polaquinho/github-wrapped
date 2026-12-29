@@ -1,26 +1,34 @@
 // Descarga de datos públicos. Sin token, GitHub permite 60 peticiones por hora e IP,
-// por eso cada resultado se guarda durante la sesión.
+// por eso cada resultado se guarda diez minutos.
 (function (root) {
   const GITHUB = "https://api.github.com";
   const CONTRIBUTIONS = "https://github-contributions-api.jogruber.de/v4";
   const MAX_REPO_PAGES = 5;
+  const CACHE_MS = 10 * 60 * 1000;
 
-  class WrappedError extends Error {}
+  // Lleva un código de error; el texto se elige en i18n.js según el idioma.
+  class WrappedError extends Error {
+    constructor(code, value) {
+      super(code);
+      this.code = code;
+      this.value = value;
+    }
+  }
 
-  async function getJson(url) {
+  async function getJson(url, options) {
     let response;
     try {
-      response = await fetch(url);
+      response = await fetch(url, options);
     } catch {
-      throw new WrappedError("No se ha podido conectar. Revisa tu conexión y prueba otra vez.");
+      throw new WrappedError("network");
     }
-    if (response.status === 404) throw new WrappedError("Ese usuario no existe en GitHub. Revisa cómo está escrito.");
+    if (response.status === 404) throw new WrappedError("notFound");
     if (response.status === 403 || response.status === 429) {
       const reset = Number(response.headers.get("x-ratelimit-reset")) * 1000;
       const minutes = reset ? Math.max(1, Math.ceil((reset - Date.now()) / 60000)) : 60;
-      throw new WrappedError(`GitHub ha llegado a su límite de consultas. Vuelve a probar en ${minutes} min.`);
+      throw new WrappedError("rateLimit", minutes);
     }
-    if (!response.ok) throw new WrappedError(`El servicio ha respondido con un error (${response.status}). Prueba en un rato.`);
+    if (!response.ok) throw new WrappedError("server", response.status);
     return response.json();
   }
 
@@ -40,12 +48,26 @@
     return result.total_count;
   }
 
+  // El servicio guarda copias de hasta una hora. Solo se le pide una nueva si la que da no cuadra con los repos.
+  async function getDays(username, year, reposPromise) {
+    const url = `${CONTRIBUTIONS}/${username}?y=${year}`;
+    const [first, repos] = await Promise.all([getJson(url), reposPromise]);
+    if (!root.Stats.looksOutdated(first.contributions, repos, year)) return first.contributions;
+    const fresh = await optional(getJson(url, { headers: { "Cache-Control": "no-cache" } }));
+    return (fresh || first).contributions;
+  }
+
   function readCache(key) {
-    try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; }
+    try {
+      const { savedAt, value } = JSON.parse(sessionStorage.getItem(key));
+      return Date.now() - savedAt < CACHE_MS ? value : null;
+    } catch {
+      return null;
+    }
   }
 
   function writeCache(key, value) {
-    try { sessionStorage.setItem(key, JSON.stringify(value)); } catch { /* sin espacio o bloqueado: seguimos sin caché */ }
+    try { sessionStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), value })); } catch { /* sin espacio o bloqueado: seguimos sin caché */ }
   }
 
   async function fetchUserYear(username, year) {
@@ -54,11 +76,12 @@
     if (cached) return cached;
 
     const profile = await getJson(`${GITHUB}/users/${username}`);
-    if (profile.type !== "User") throw new WrappedError("Eso es una organización. Prueba con el usuario de una persona.");
+    if (profile.type !== "User") throw new WrappedError("organization");
 
-    const [repos, contributions, pullRequests, issues] = await Promise.all([
-      getRepos(username, profile.public_repos),
-      optional(getJson(`${CONTRIBUTIONS}/${username}?y=${year}`)),
+    const reposPromise = getRepos(username, profile.public_repos);
+    const [repos, days, pullRequests, issues] = await Promise.all([
+      reposPromise,
+      optional(getDays(username, year, reposPromise)),
       optional(countIssues(username, "pr", year)),
       optional(countIssues(username, "issue", year)),
     ]);
@@ -67,7 +90,7 @@
       user: { login: profile.login, name: profile.name || profile.login, avatar: profile.avatar_url },
       repos: repos.map(({ name, description, language, fork, stargazers_count, created_at, pushed_at }) =>
         ({ name, description, language, fork, stargazers_count, created_at, pushed_at })),
-      days: contributions ? contributions.contributions : null,
+      days,
       pullRequests,
       issues,
     };

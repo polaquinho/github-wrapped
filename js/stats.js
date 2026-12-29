@@ -1,8 +1,5 @@
 // Cálculos puros: reciben datos y devuelven datos. No tocan la red ni la página.
 (function (root) {
-  const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-  const WEEKDAYS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
-
   // En noviembre y diciembre se resume el año en curso; el resto del año, el anterior.
   function wrappedYear(now = new Date()) {
     return now.getMonth() >= 10 ? now.getFullYear() : now.getFullYear() - 1;
@@ -88,30 +85,30 @@
     };
   }
 
-  // Se devuelve el primer perfil que encaja, así que el orden importa.
-  function pickPersona({ contributions: c, repos, pullRequests }) {
-    if (c && c.total === 0) {
-      return { name: "Modo sigiloso", why: "Ni una contribución pública este año. O descansas, o lo guardas en privado." };
-    }
-    if (c && c.streak.length >= 30) {
-      return { name: "Racha imparable", why: `Encadenaste ${c.streak.length} días seguidos contribuyendo.` };
-    }
-    if (pullRequests >= 50) {
-      return { name: "Alma colaborativa", why: `Abriste ${pullRequests} pull requests públicas.` };
-    }
-    if (c && c.total >= 20 && c.weekendShare >= 0.35) {
-      return { name: "Código de finde", why: `El ${Math.round(c.weekendShare * 100)} % de tus contribuciones cayó en sábado o domingo.` };
-    }
-    if (repos.languages.length >= 5) {
-      return { name: "Políglota", why: `Tus repos activos usan ${repos.languages.length} lenguajes principales distintos.` };
-    }
-    if (c && c.total >= 20 && c.bestDay.count / c.total >= 0.15) {
-      return { name: "A golpe de sprint", why: `En un solo día hiciste el ${Math.round((c.bestDay.count / c.total) * 100)} % de tu año.` };
-    }
-    if (repos.createdCount >= 5) {
-      return { name: "Mente inquieta", why: `Estrenaste ${repos.createdCount} repos en un año.` };
-    }
-    return { name: "Paso firme", why: "Sin extremos ni prisas: vas sumando a tu ritmo." };
+  // El calendario puede llegar con retraso: si hay un repo con cambios posteriores
+  // al último día con contribuciones, conviene pedirlo de nuevo.
+  function looksOutdated(days, repos, year) {
+    const lastActive = days.reduce((last, day) => (day.count > 0 && day.date > last ? day.date : last), "");
+    return repos.some((repo) => {
+      const pushed = (repo.pushed_at || "").slice(0, 10);
+      return !repo.fork && pushed.startsWith(String(year)) && pushed > lastActive;
+    });
+  }
+
+  // Devuelve qué perfil encaja y la cifra que lo explica; los textos están en i18n.js.
+  // Gana el primero que se cumple, así que el orden importa.
+  function pickPersona({ contributions: c, repos, pullRequests, issues }) {
+    const percent = (share) => Math.round(share * 100);
+    const nothing = !(c && c.total) && !repos.activeCount && !pullRequests && !issues;
+    if (nothing) return { id: "stealth" };
+    if (c && c.streak.length >= 30) return { id: "streak", value: c.streak.length };
+    if (pullRequests >= 50) return { id: "collaborator", value: pullRequests };
+    if (c && c.total >= 20 && c.weekendShare >= 0.35) return { id: "weekend", value: percent(c.weekendShare) };
+    if (repos.languages.length >= 5) return { id: "polyglot", value: repos.languages.length };
+    if (c && c.total >= 20 && c.bestDay.count / c.total >= 0.15) return { id: "sprinter", value: percent(c.bestDay.count / c.total) };
+    if (repos.createdCount >= 5) return { id: "explorer", value: repos.createdCount };
+    if (repos.createdCount > 0 && !(c && c.total >= 50)) return { id: "fresh", value: repos.createdCount };
+    return { id: "steady" };
   }
 
   function buildSummary(raw, year, today) {
@@ -127,7 +124,7 @@
     return summary;
   }
 
-  const api = { MONTHS, WEEKDAYS, wrappedYear, weekdayIndex, longestStreak, contributionStats, repoStats, pickPersona, buildSummary };
+  const api = { wrappedYear, weekdayIndex, longestStreak, contributionStats, repoStats, looksOutdated, pickPersona, buildSummary };
   if (typeof module !== "undefined") module.exports = api;
   else root.Stats = api;
 })(globalThis);

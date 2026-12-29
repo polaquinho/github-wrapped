@@ -36,13 +36,13 @@ test("un año vacío no rompe nada", () => {
   assert.equal(summary.contributions.bestDay, null);
   assert.equal(summary.contributions.topMonth, null);
   assert.equal(summary.repos.top, null);
-  assert.equal(summary.persona.name, "Modo sigiloso");
+  assert.equal(summary.persona.id, "stealth");
 });
 
 test("sin datos de contribuciones también hay perfil", () => {
   const summary = Stats.buildSummary({ user: {}, repos: [repo("a")], days: null, pullRequests: null, issues: null }, 2026, "2026-12-29");
   assert.equal(summary.contributions, null);
-  assert.equal(summary.persona.name, "Paso firme");
+  assert.equal(summary.persona.id, "steady");
 });
 
 test("los repos ignoran forks e inactivos", () => {
@@ -58,4 +58,17 @@ test("los repos ignoran forks e inactivos", () => {
   assert.equal(r.stars, 109);
   assert.equal(r.top.name, "b");
   assert.deepEqual(r.languages, [{ name: "Go", count: 2 }, { name: "Python", count: 1 }]);
+});
+
+test("con un repo nuevo nunca sale el perfil de inactividad, aunque el calendario diga 0", () => {
+  const nuevo = repo("nuevo", { created_at: "2026-12-29T00:00:00Z", pushed_at: "2026-12-29T00:00:00Z" });
+  const summary = Stats.buildSummary({ user: {}, repos: [nuevo], days: [day("2026-12-29", 0)], pullRequests: 0, issues: 0 }, 2026, "2026-12-29");
+  assert.deepEqual(summary.persona, { id: "fresh", value: 1 });
+});
+
+test("detecta un calendario atrasado respecto a los repos", () => {
+  const nuevo = repo("nuevo", { pushed_at: "2026-12-29T10:00:00Z" });
+  assert.equal(Stats.looksOutdated([day("2026-12-28", 4), day("2026-12-29", 0)], [nuevo], 2026), true);
+  assert.equal(Stats.looksOutdated([day("2026-12-29", 3)], [nuevo], 2026), false);
+  assert.equal(Stats.looksOutdated([], [repo("viejo", { pushed_at: "2025-03-01T00:00:00Z" })], 2026), false);
 });

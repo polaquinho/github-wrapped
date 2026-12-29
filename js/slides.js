@@ -1,12 +1,18 @@
 // Convierte el resumen en tarjetas. Todo el texto externo entra como nodo de texto, nunca como HTML.
 (function (root) {
-  const { MONTHS, WEEKDAYS, weekdayIndex } = root.Stats;
+  const { weekdayIndex } = root.Stats;
   const SVG = "http://www.w3.org/2000/svg";
 
-  const format = (n) => n.toLocaleString("es-ES", { useGrouping: "always" });
-  const count = (n, one, many) => `${format(n)} ${n === 1 ? one : many}`;
-  const contributions = (n) => count(n, "contribución", "contribuciones");
-  const longDate = (date) => `${Number(date.slice(8))} de ${MONTHS[Number(date.slice(5, 7)) - 1]}`;
+  // Con menos días activos, hablar de "tu mes" o "tu día" no dice nada.
+  const MIN_RHYTHM_DAYS = 7;
+
+  let t = root.TEXTS.en;
+
+  const format = (n) => n.toLocaleString(t.locale, { useGrouping: "always" });
+  const plural = (n, [one, many]) => (n === 1 ? one : many);
+  const count = (n, forms) => `${format(n)} ${plural(n, forms)}`;
+  const contributions = (n) => count(n, t.contribution);
+  const longDate = (date) => t.date(Number(date.slice(8)), t.months[Number(date.slice(5, 7)) - 1]);
   const capitalize = (text) => text[0].toUpperCase() + text.slice(1);
 
   function h(tag, props = {}, ...children) {
@@ -32,7 +38,7 @@
     svg.setAttribute("viewBox", `0 0 ${weeks * STEP - 2} ${7 * STEP - 2}`);
     svg.setAttribute("class", "heatmap");
     svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", "Calendario de contribuciones del año, un cuadro por día");
+    svg.setAttribute("aria-label", t.heatmap);
     days.forEach((day, i) => {
       const position = offset + i;
       const week = Math.floor(position / 7);
@@ -68,93 +74,100 @@
     return h("ol", { class: "rows" }, ...items.map((item, i) =>
       h("li", {},
         h("span", { class: "row-name" }, item.name),
-        h("span", { class: "row-value" }, count(item.count, "repo", "repos")),
+        h("span", { class: "row-value" }, count(item.count, t.repo)),
         h("div", { class: "row-bar", style: { "--size": item.count / max, "--delay": `${i * 80}ms` } }))));
   }
 
   const intro = ({ user, year }) => slide("green",
     h("img", { class: "avatar", src: user.avatar, alt: "", width: "120", height: "120" }),
-    h("h2", {}, `${user.name}, este fue tu ${year}`),
-    h("p", {}, "Un repaso a tu actividad pública en GitHub."));
+    h("h2", {}, t.intro(user.name, year)),
+    h("p", {}, t.introText));
 
   const total = ({ contributions: c }) => slide("lime",
-    h("p", {}, "Este año sumaste"),
+    h("p", {}, t.totalBefore),
     h("p", { class: "huge", "data-count": c.total }, format(c.total)),
-    h("h2", {}, c.total === 1 ? "contribución" : "contribuciones"),
+    h("h2", {}, plural(c.total, t.contribution)),
     heatmap(c.days),
-    h("p", {}, `Hubo actividad en ${format(c.activeDays)} de ${count(c.elapsedDays, "día", "días")}.`));
+    h("p", {}, t.activeDays(format(c.activeDays), count(c.elapsedDays, t.day))));
 
   const streak = ({ contributions: c }) => slide("orange",
-    h("p", {}, "Tu racha más larga"),
+    h("p", {}, t.streakBefore),
     h("p", { class: "huge" }, format(c.streak.length)),
-    h("h2", {}, c.streak.length === 1 ? "día" : "días seguidos"),
-    h("p", {}, c.streak.length === 1 ? `Fue el ${longDate(c.streak.from)}.` : `Del ${longDate(c.streak.from)} al ${longDate(c.streak.to)}.`),
-    h("p", { class: "aside" }, `Tu día más intenso fue el ${longDate(c.bestDay.date)}, con ${contributions(c.bestDay.count)}.`));
+    h("h2", {}, plural(c.streak.length, t.streakUnit)),
+    h("p", {}, c.streak.length === 1 ? t.streakOn(longDate(c.streak.from)) : t.streakRange(longDate(c.streak.from), longDate(c.streak.to))),
+    h("p", { class: "aside" }, t.bestDay(longDate(c.bestDay.date), contributions(c.bestDay.count))));
 
   const rhythm = ({ contributions: c }) => slide("lilac",
-    h("h2", {}, `${capitalize(MONTHS[c.topMonth])} fue tu mes`),
-    columns(MONTHS, c.byMonth, c.topMonth, 3),
-    h("h2", { class: "second" }, `Y el ${WEEKDAYS[c.topWeekday]}, tu día`),
-    columns(WEEKDAYS, c.byWeekday, c.topWeekday, 3));
+    h("h2", {}, t.topMonth(capitalize(t.months[c.topMonth]))),
+    columns(t.months, c.byMonth, c.topMonth, 3),
+    h("h2", { class: "second" }, t.topWeekday(t.weekdays[c.topWeekday])),
+    columns(t.weekdays, c.byWeekday, c.topWeekday, 3));
 
   const languages = ({ repos }) => slide("blue",
-    h("h2", {}, repos.languages.length === 1 ? `Todo fue ${repos.languages[0].name}` : `Lo tuyo es ${repos.languages[0].name}`),
+    h("h2", {}, (repos.languages.length === 1 ? t.onlyLanguage : t.topLanguage)(repos.languages[0].name)),
     rows(repos.languages.slice(0, 5)),
-    h("p", { class: "aside" }, "Según el lenguaje principal de tus repos públicos activos, sin contar forks."));
+    h("p", { class: "aside" }, t.languageNote));
 
   const topRepo = ({ repos }) => slide("pink",
-    h("p", {}, "Tu repo más destacado"),
+    h("p", {}, repos.activeCount === 1 ? t.onlyRepo : t.topRepo),
     h("h2", { class: "repo-name" }, repos.top.name),
     repos.top.description ? h("p", {}, repos.top.description) : null,
     h("dl", { class: "facts" },
-      fact("Estrellas del repo", format(repos.top.stargazers_count)),
-      fact("Repos activos", format(repos.activeCount)),
-      fact("Repos nuevos", format(repos.createdCount))));
+      repos.top.language ? fact(t.facts.language, repos.top.language) : null,
+      repos.top.stargazers_count > 0 ? fact(t.repoStars, format(repos.top.stargazers_count)) : null,
+      repos.activeCount > 1 ? fact(t.activeRepos, format(repos.activeCount)) : null,
+      repos.createdCount > 0 ? fact(t.newRepos, format(repos.createdCount)) : null));
 
   const teamwork = ({ pullRequests, issues }) => slide("green",
-    h("h2", {}, "Así participaste en proyectos"),
+    h("h2", {}, t.teamwork),
     h("dl", { class: "facts big" },
-      pullRequests === null ? null : fact(pullRequests === 1 ? "Pull request abierta" : "Pull requests abiertas", format(pullRequests)),
-      issues === null ? null : fact(issues === 1 ? "Issue abierta" : "Issues abiertas", format(issues))));
+      !pullRequests ? null : fact(plural(pullRequests, t.pullRequests), format(pullRequests)),
+      !issues ? null : fact(plural(issues, t.issues), format(issues))));
 
-  const persona = ({ persona: p }) => slide("orange",
-    h("p", {}, "Tu perfil del año"),
-    h("h2", { class: "persona" }, p.name),
-    h("p", {}, p.why));
+  function personaSlide({ persona: { id, value } }) {
+    const [name, why] = t.personas[id];
+    return slide("orange",
+      h("p", {}, t.personaBefore),
+      h("h2", { class: "persona" }, name),
+      h("p", {}, why(value === undefined ? "" : format(value))));
+  }
 
   function fact(label, value) {
     return h("div", {}, h("dt", {}, label), h("dd", {}, value));
   }
 
-  function summary({ user, year, contributions: c, repos, pullRequests, persona: p }) {
+  function summary({ user, year, contributions: c, repos, pullRequests, issues, persona: p }) {
     const facts = [
-      c && fact("Contribuciones", format(c.total)),
-      c && fact("Mejor racha", count(c.streak.length, "día", "días")),
-      c && c.total > 0 && fact("Mejor mes", capitalize(MONTHS[c.topMonth])),
-      repos.languages[0] && fact("Lenguaje", repos.languages[0].name),
-      fact("Repos activos", format(repos.activeCount)),
-      pullRequests !== null && fact("Pull requests", format(pullRequests)),
-      fact("Estrellas en total", format(repos.stars)),
+      c && fact(t.facts.contributions, format(c.total)),
+      c && fact(t.facts.streak, count(c.streak.length, t.day)),
+      c && c.total > 0 && fact(t.facts.month, capitalize(t.months[c.topMonth])),
+      repos.languages[0] && fact(t.facts.language, repos.languages[0].name),
+      fact(t.activeRepos, format(repos.activeCount)),
+      fact(t.newRepos, format(repos.createdCount)),
+      pullRequests !== null && fact(t.facts.pullRequests, format(pullRequests)),
+      issues !== null && fact(t.facts.issues, format(issues)),
+      fact(t.facts.stars, format(repos.stars)),
     ].filter(Boolean);
     return slide("lime",
       h("div", { class: "who" },
         h("img", { class: "avatar small", src: user.avatar, alt: "", width: "64", height: "64" }),
-        h("div", {}, h("h2", {}, `@${user.login}`), h("p", {}, `${p.name}, ${year}`))),
+        h("div", {}, h("h2", {}, `@${user.login}`), h("p", {}, `${t.personas[p.id][0]}, ${year}`))),
       h("dl", { class: "facts" }, ...facts));
   }
 
-  function buildSlides(data) {
-    const { contributions: c, repos, pullRequests, issues } = data;
-    const hasActivity = c && c.total > 0;
+  function buildSlides(data, texts) {
+    t = texts;
+    const { contributions: c, repos, pullRequests, issues, persona } = data;
+    const quiet = persona.id === "stealth";
     return [
       intro(data),
-      c && total(data),
-      hasActivity && streak(data),
-      hasActivity && rhythm(data),
-      repos.languages.length > 0 && languages(data),
+      c && (c.total > 0 || quiet) && total(data),
+      c && c.streak.length > 1 && streak(data),
+      c && c.activeDays >= MIN_RHYTHM_DAYS && rhythm(data),
+      repos.activeCount > 1 && repos.languages.length > 0 && languages(data),
       repos.top && topRepo(data),
       (pullRequests || issues) && teamwork(data),
-      persona(data),
+      personaSlide(data),
       summary(data),
     ].filter(Boolean);
   }
